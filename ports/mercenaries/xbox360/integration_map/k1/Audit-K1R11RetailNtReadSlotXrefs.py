@@ -41,7 +41,7 @@ def instruction_refs(b,ss,slot):
     from capstone import Cs, CS_ARCH_X86, CS_MODE_32
     from capstone.x86_const import X86_OP_IMM,X86_OP_MEM,X86_REG_INVALID
     d=Cs(CS_ARCH_X86,CS_MODE_32)
-    d.detail=True
+    d.detail=True; d.skipdata=True
     hits=[]; count=0
     for s in ss:
         lo=max(0x11000,s["va"])
@@ -52,6 +52,8 @@ def instruction_refs(b,ss,slot):
         count+=len(insns)
         for j,i in enumerate(insns):
             reasons=[]
+            if i.id == 0:
+                continue
             for op in i.operands:
                 if op.type==X86_OP_IMM and (op.imm&0xffffffff)==slot:
                     reasons.append("immediate_slot_address")
