@@ -4,50 +4,34 @@
 >
 > **Platform:** modified Xbox 360 · Xenon PowerPC · Xbox 360 XDK / VS17 · native `default.xex`
 >
-> **Last roadmap review:** October 29, 2026 · **Current focus:** Phase 6 — subsystem integration map, kernel/MMIO/guest ABI batch compatibility and first real Xenos game frame. Phase 6DQ diagnostic micro-revisions are frozen at the R76 hardware baseline and R77 source audit; Phase 6 itself remains **IN PROGRESS**. Phase 5 stays complete/frozen.
+> **Last roadmap review:** November 4, 2026 · **Current focus:** Phase 6 native Xenos first game-rendered frame and Phase 7 streaming/audio/input groundwork. Real Xbox 360 hardware has verified the retail XBE, guest D3D device creation, translated D3D/XGRPH and XACT/DSOUND/APU initialization, game file reads, and two experimental guest APC completions under local V6b testing. The latest V6b run stopped safely at `DIRECT_FRONTIER caller=0x0023A3CE target=0x0020EB00`, with `fault=0`. No guest game framebuffer or present has been demonstrated; blue/orange surfaces remain diagnostic. Phase 6 is NOT complete and gameplay is NOT yet playable.
 >
-> **Active development:** [Phase 6 — native Xenos graphics](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/tree/xbox360/phase6-native-graphics). Phase 5 is frozen on its completed hardware-proven branch; `master` keeps the public roadmap/status current until reviewed work is merged.
+> **Active development:** `master`. All phase work through Phase 6 (native Xenos graphics) was merged into `master` on December 20, 2026, and the old per-phase branches were retired.
 
-## October 29, 2026 — Phase 6DQ diagnostic freeze and integration pivot
+## November 4, 2026 — Phase 6/7 integration checkpoint (hardware evidence)
 
-**The goal is to FINISH Mercenaries, not to maximize translated block ticks or
-the number of Phase-6 letter/number revisions.** After hundreds of iterative
-builds, Phase 6DQ is frozen as a diagnostic baseline; subsequent work is grouped
-into kernel-import, guest-ABI, MMIO, graphics and asset/streaming compatibility
-waves. This is **not** a claim that Gate 6 has passed.
+This is the current progress snapshot. Earlier R12/R13 and 6DQ log entries below remain historical evidence, **not the current frontier**. Source-only checks, successful XDK builds, and hardware proof are different evidence levels. The most recent V6b experiment was locally staged and tested on a modified Xbox 360; this README update does **not** merge V6b-generated runtime code into `master`.
 
-The hardware-proven sequence is: R72 repaired the real DirectSound resource
-free-list and XACT initialization; R76 resolved FE80200C (APU XGSCNT) via
-the mapped handler; the next safe indirect-call stop is kernel ordinal
-128 / KeQuerySystemTime, target 80000080 at tick 26,720,251.
-The R77 report is a **source audit** (not a new Xbox run): the source contains
-the existing phase4c_system_time_100ns clock helper and the runtime scans
-111 retail kernel thunk slots, but the current dispatch has no verified
-KeQuerySystemTime bridge. There are still no guest game display calls or
-framebuffer pixels evidenced by the latest Xbox run.
+- **Phase 6 remains IN PROGRESS.** Native Xenos `Direct3D_CreateDevice` succeeds, the retail D3D guest device is published at `0x00299380`, NV2A state initialization and translated D3D/XGRPH paths execute, and XACT/DSOUND/APU setup has progressed. The milestone is still **first repeatable game-origin frame, functional title/menu graphics, and reproducible 3D scene**. Observed `display_calls=0`, `framebuffer=00000000`: diagnostic colors are **not** game pixels.
+- **Streaming/APC breakthrough (Phase 7 groundwork, not Gate 7):** V5c proved a real 151,552-byte read with a pending APC-form completion. V6 executed guest function `sub_00221F00` at an alertable wait and returned with a balanced `ret 12` guest stack. V6b delivered **two** bounded completions for real 151,552-byte and 147,456-byte reads, with no recurrence of the prior zero-duration alertable-wait loop. This is an **experimental observed continuation**, not complete/general Xbox APC semantics.
+- **Latest native stop (Nov 4 V6b):** `DIRECT_FRONTIER caller=0x0023A3CE target=0x0020EB00 esp=0x008BF834 fault=0`. The next work item is to audit the original `0x0020EB00` function, translated TrueTU ownership, direct-call closure and ABI before adding it to the packed runtime. Do **not** replace a missing translated function with an empty stub or silently remove the hard fence.
+- **Phase 7 is NOT formally started/completed**, but startup I/O, audio initialization, controller-input source staging and timers are being worked on in advance. Phase 7 exit requires real startup media/menu audio, functioning native controller input, and repeatable, correctly ordered streaming/timing behavior.
+- **Development discipline:** batch root-cause fixes, source/selftest gates, incremental VS2017 Xbox 360 TrueTU builds, hardware verification, and no tick-count-as-progress claims. Keep the frozen Phase-5 and known-good Phase-6 baseline intact.
+- **Next objective:** close the proven `0x0020EB00` direct frontier and measure genuine guest `D3DDevice_Swap`/`PersistDisplay` and nonzero presentation state. Begin Phase 7 integration in parallel where it does not interfere with Phase 6; do not declare Gate 6 passed before its actual graphics criteria.
 
-**New standard workflow:** map the whole subsystem, collect/deduplicate
-real hardware faults, batch-fix root causes, validate offline, then build
-incrementally and repeat one real Xbox integration test per wave.
-Do not consider an import supported merely because a dispatcher route
-exists; do not bypass unknown MMIO accesses or invent timing/ABI results.
+### Updated Phase 6 and Phase 7 acceptance checklist
 
-- [Phase 6 integration roadmap](ports/mercenaries/xbox360/PHASE6_INTEGRATION_ROADMAP.md)
-- [Read-only integration map script](ports/mercenaries/xbox360/integration_map/Build-IntegrationMap.ps1)
-- [Map and hardware fault ledger generator](ports/mercenaries/xbox360/integration_map/Build-IntegrationMap.py)
-
-Run from the repository root:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File `
-  ".\ports\mercenaries\xbox360\integration_map\Build-IntegrationMap.ps1" `
-  -CopySummary
-```
-
-Reports are local-only under `build\phase6_integration_map`. For exact
-111-slot import identities, provide your own verified retail XBE with
-`-RetailXbe`; for actual xbWatson captures, add `-HardwareLog`.
-The scanner does not commit retail files or copyrighted generated source.
+| Check | Evidence status |
+| --- | --- |
+| Retail XBE identity and translated startup | **HARDWARE PASS** |
+| Native Xenos device; game D3D CreateDevice guest handoff | **HARDWARE PASS** |
+| D3D/XGRPH state initialization, XACT/DSOUND/APU setup | **HARDWARE-OBSERVED partial integration** |
+| First and second bounded APC-form streaming completions | **EXPERIMENTAL HARDWARE PASS** (V6/V6b, exact observed sequence only) |
+| Direct translated target `0x0020EB00` and its closure | **BLOCKED — next source/ABI validation target** |
+| First real game frame / guest Swap / nonzero framebuffer | **NOT PROVEN** |
+| Functional title/menu and reproducible 3D scene | **NOT PROVEN — Phase 6 exit gate** |
+| Startup media/audio, controls, stable streaming/timing | **NOT PROVEN — Phase 7 exit gate** |
+| Playable scenarios, saves, missions | **NOT PROVEN — Phase 8** |
 
 ---
 
@@ -90,7 +74,9 @@ emulator running inside an XEX. `default.xex` is the intended native output.
 ## Live project status
 
 Progress is based on **tested exit criteria**, not invented percentage values.
-Each phase has independently checkable checkpoints below.
+Each phase has independently checkable checkpoints below. As an internal planning
+estimate only, Phase 6 bring-up is now considered **more complete than incomplete**
+and historically estimated at **75–80% through bring-up** on October 26; this is a stale planning estimate, **not a newly measured percentage**. The November 4 snapshot above is authoritative for the current hardware frontier and neither Gate 6 nor Gate 7 is complete.
 
 | Phase | State | Exit criterion |
 | --- | --- | --- |
@@ -100,8 +86,8 @@ Each phase has independently checkable checkpoints below.
 | **3 — PPC recompilation + x86 guest ABI** | **COMPLETE — Gate 3 / 3N-B PASS on modified Xbox 360 hardware** | 128-function audited translated-code scale pack, loaded-XEX anchors, x87 checks and six independent-reference retail-function runs PASS |
 | **4 — Native platform + kernel services** | **COMPLETE — Gate 4 / Phase 4C-AF PASS on modified Xbox 360 hardware** | Real retail-derived translated startup executes through the migrated Xenon service layer with deterministic hardware checkpoints |
 | **5 — Subsystem bring-up under native game execution** | **COMPLETE — repeatability 3/3 PASS + exit reconnaissance READY/PASS** | Stable translated/runtime path, classified endpoint, subsystem inventory, first-touch baseline, risk map and ordered Phase-6 handoff |
-| **6 — Native Xbox 360 graphics (Xenos)** | **IN PROGRESS — 6DQ diagnostic baseline frozen; integration-map and batch-compatibility waves active** | Repeatable native Xenos **game** first frame, functional title/menu graphics and reproducible 3D scene |
-| 7 — Audio, movies, input and streaming integration | Not started | Functional startup media/menu audio/input with stable timing and storage streaming |
+| **6 — Native Xbox 360 graphics (Xenos)** | **IN PROGRESS — V6b hardware crossed two APC streaming completions; current stop DIRECT_FRONTIER `0x0020EB00`; zero guest presents** | Repeatable native Xenos first game-rendered frame, functional title/menu graphics and reproducible 3D scene |
+| 7 — Audio, movies, input and streaming integration | **Not formally started — integration groundwork underway** (XACT/DSOUND/APU setup, staged XPP input, V6b bounded async reads/APC) | Functional startup media/menu audio/input with stable timing and storage streaming |
 | 8 — Gameplay and compatibility hardening | Not started | Repeated playable scenarios, save/load, mission progression and documented compatibility |
 
 **Verified foundation:** the VS17/XDK bootstrap, 64 MiB guest RAM contract,
@@ -119,18 +105,73 @@ executed the real retail startup path on hardware through 23 translated
 entries, including live thread/TLS/kernel/VM continuations, and reached
 ordinal 202 `NtOpenFile` with `fault=0`, closing Gate 4.
 
-**Present blockers:** Phase 5 is complete. The same frozen
-`P5BV-REPEATABILITY-20261021-A` XEX reproduced the exact
-`DIRECT_FRONTIER caller=0x0023A3CE target=0x0014CD30` endpoint and counters
-on three consecutive real-hardware boots with `fault=0`, guest-arena release,
-proof end and XAPI return 0. The mandatory exit reconnaissance then reported
-`READY / PASS`, classified `0x0014CD30` as exact generated title code in
-`recomp_0006.c` (original range `0x0014CD30-0x0014CD9C`), inventoried the
-five required subsystem families, ranked six Phase-6 risks and generated all
-five handoff artifacts. The active blocker is now Phase 6 implementation:
-isolate the remaining D3D11/DXGI-specific backend assumptions and bring up the
-first independent Xbox 360/Xenos render surface without regressing the frozen
-Phase-5 runtime baseline.
+**Historical October 26 blocker report (superseded by the November 4 checkpoint above):** Phase 5 is complete and frozen. Phase 6 is no longer blocked on basic startup, D3D device creation, the original NV2A PFIFO/PGRAPH/PFB initialization chain, or the earlier ordinal-357 / DeviceQueue issue. The current hardware path has a live guest D3D device, working graphics-pool/tile/ZCOMP state, repeated D3D/XGRPH execution, active XACT/DSOUND/APU setup, and a broad translated closure capable of hundreds of thousands of indirect dispatches per run.
+
+The immediate blocker is now a narrow hardware handshake inside the audio/APIC-side path. 6DQ crossed the former VP boundary at `FE8202A4` and seven more VP writes. R12 then handled exact `READ32 FEC0012C` as a modeled zero; the very next translated operation was `WRITE32 FEC0012C`, which remained fenced and stopped the run at tick 26,712,265. R13 models only that exact matching write as a no-op, preserving hard fences for every unrelated FEC/MMIO access.
+
+The major visible gap remains presentation: Xenos is alive and the guest D3D device is published, but the latest hardware cleanup still reports `display_calls=0`, `framebuffer=00000000`, and zero present/pixel-root entries. Audio is further into real initialization than display, but audible playback is not yet claimed.
+
+### Current Phase-6 hardware map
+
+- **6W/6X:** reached and crossed retail graphics-pool root `0x0020F9C0`.
+- **6Y/6Z:** proved the generated +28 ordinal-166 wrapper shape and successful
+  22.5 MiB retail graphics-pool claim at `0x02880000`.
+- **6AA/6AB:** advanced through the post-pool renderer path and relocated
+  `HalBootSMCVideoMode` DATA.
+- **6AC:** generalized the proven Mm166 wrapper class and crossed the later
+  96-byte allocation request.
+- **6AD — hardware PASS:** crossed `AvGetSavedDataAddress`; next genuine
+  frontier is ordinal 2 `AvSendTVEncoderOption@16`, exact +20 frame.
+- **6AE-A — INVALID TEST:** never reached the AV bridge. A 518-character
+  startup Policy trace overflowed the host logging path and produced a repeated
+  `0xC0000005` exception storm before Xenos or translated execution.
+- **6AE-B — hardware PASS:** crossed ordinal 2 `AvSendTVEncoderOption@16`
+  with registerBase=0, option=9, param=1 and Result=NULL; the call was handled
+  as a non-query logical encoder write/no-op. Ordinal 3 was not reached. Native
+  Xenos remained alive, then the translated renderer stopped cleanly at
+  `RENDERER_FATAL` stage 3 with HRESULT `0x8007000E` (`fault=0`).
+- **6AF-A — BUILD INVALID:** emission passed, but VS2017 found a declaration-order
+  error where the translated CreateDevice shard referenced the native-Xenos
+  statics before their later definitions. No XEX was produced; no hardware
+  conclusion is attached to this build.
+- **6AF-B — hardware PASS:** live retail CreateDevice parameters matched the
+  strict contract, guest device `0x00299380` was published through `0x007AD604`,
+  S_OK was returned, and the prior terminal `0x8007000E` failure disappeared.
+  Execution continued into retail D3D and stopped at fault-free direct target
+  `0x00290895`.
+- **6AG-A — PREP INVALID:** no XEX was built; cached Phase-3 analysis still
+  owned `0x00290895` inside `sub_00290887` (`0x00290887-0x0029089B`), so the
+  exact-entry safety gate correctly stopped the run.
+- **6AG-B — PREP PARTIAL PASS:** Phase-3 regeneration succeeded and produced an
+  exact generated `sub_00290895`; D3D neighborhood analysis found one new root
+  member plus three already-inherited local entries. Emission then stopped on
+  an indentation-sensitive 6AF CreateDevice result-gate lookup; no XEX built.
+- **6AG-C — PREP PARTIAL PASS:** exact-root and neighborhood analysis passed,
+  but emission still could not locate the inherited 6AF CreateDevice condition
+  textually; no XEX was built.
+- **6AG-D — hardware PASS:** native CreateDevice handoff passed again, exact
+  `sub_00290895` executed on hardware, and the independent Phase-6AG result
+  reported PASS. Execution advanced deeper into retail D3D to direct frontier
+  `0x0028E700` with `fault=0`; last direct progress reached `0x0028EB90`.
+  The old inherited cosine-harvest FAIL line is non-authoritative for 6AG.
+- **6BD — hardware PASS / first real NV2A touch:** restored only the
+  constructor-proven child graphics base at `[0x0029AFA8] = 0xFD000000`.
+  The very next translated GPU access was READ8 `0xFD003214`, producing the
+  reserved **purple** diagnostic and a clean `GUEST_FAULT` boundary.
+- **6BE — hardware PASS:** bridged only the PFIFO idle/quiescence semantics
+  already represented by the maintained NV2A backend:
+  `FD003214 -> 0x10`, `FD002400 -> 0x10`, and `FD003220 -> 0`
+  (including the zero clear). The PFIFO wait completed and the next hard
+  boundary became READ32 `0xFD400700` at `sub_0029528C`.
+- **6BF — hardware PASS:** the exact PGRAPH `FD400700` idle-status read returned backend-equivalent zero twice. Retail D3D then allocated another 1,228,800-byte contiguous block at `0x024FC000` and advanced to WRITE32 `0xFD100254` with `EDX=0x02627FFF`. The final VA ring reached `0x00292618`.\n- **6BG — hardware PASS:** tile #1 LIMIT `FD100254=02627FFF` and PITCH `FD100258=00000A00` were both bridged successfully. The next hard boundary became WRITE32 `FD400914` in PGRAPH.
+- **6BH — hardware PASS:** the scoped PGRAPH state bridge crossed `FD400914=02627FFF`, `FD400918=00000A00`, and `FD400910=024FC003`, then advanced to PFB WRITE32 `FD100250`.
+- **6BI — hardware PASS:** PFB tile #1 BASE `FD100250=024FC003` crossed and read back correctly; the later PGRAPH/PFB tile/ZCOMP path also became hardware-proven.
+- **6BJ–6BN — hardware PASS:** the tile/ZCOMP chain completed, the later PFIFO clear crossed, D3D roots `0028B180/00290970` executed, XGRPH root `0029C8BE` repeated, and retail returned to title-side `.text`.
+- **6BO–6BY — hardware PASS:** post-XGRPH file/volume, delay, object, IRQL and ordinal-357/IdexChannelObject issues were classified and crossed without relaxing unrelated safety fences.
+- **6DQ ROCKET — hardware PASS through R12 frontier:** the broad pack contains 13,516 translated members. Hardware crossed VP FREE `FE820010 -> 00000080`, then eight VP writes beginning at `FE8202A4`. Exact `READ32 FEC0012C` returned modeled zero successfully; the next operation, one translated tick later, was the matching `WRITE32 FEC0012C`, which became the new hard fence at tick 26,712,265.
+- **6DQ R13 — PREPARED:** consume only the exact observed `WRITE32 FEC0012C` as an IOAPIC no-op and journal it; all other unknown FEC/MMIO behavior remains hard-fenced.
+
+The immediate hardware goal is R13: cross the complete observed `FEC0012C` read/write pair and let the 13,516-member ROCKET pack run until the next genuinely unsupported boundary. The next major visual milestone remains the first **Mercenaries-generated pixel/frame**; the current orange surface is still diagnostic because no guest display/framebuffer/present call has been reached.
 
 ### Immediate next tests
 
@@ -530,12 +571,30 @@ Phase-5 runtime baseline.
     input and cross-cutting surfaces were inventoried; six Phase-6 risks were
     ranked; and all five required handoff artifacts were generated. **Phase 5
     is 100% COMPLETE.**
-89. **Phase 6 active — Native Xbox 360 graphics (Xenos):** the Mercenaries
-    NV2A/pushbuffer/format/state/shader/surface inventory is complete. The
-    backend-neutral interface seam is **in progress** because maintained
-    D3D8/NV2A semantic layers exist but D3D11/DXGI backend assumptions still
-    need isolation. Immediate target: initialize a native Xbox 360 graphics
-    device and render an independent Xenos test surface. Plan:
+89. **Done — Phase 6A native Xenos presentation:** real Xbox 360 hardware
+    created the D3D device/backbuffer and visibly presented the expected
+    dark-green -> blue -> red -> grey/white sequence. The independent native
+    Xenos presentation path is therefore proven.
+90. **Done — Phase 6Q/6R/6S/6T frontier saturation:** safe translated-text
+    saturation crossed ordinary generated-title frontiers, then exact XPP and
+    DSOUND roots, followed by a broad DSOUND sibling sweep. The DSOUND sweep
+    exposed a real 19,503,520-byte title-heap request rather than another code
+    frontier.
+91. **Done — Phase 6U title-heap fix:** widening the synthetic title heap from
+    1 MiB to 32 MiB allowed the 19,503,520-byte allocation to succeed at
+    `0x008C2980`; hardware then stopped only at the old 600,001-tick budget.
+92. **Done — Phase 6V/6W deeper translated startup:** the 2,000,000-tick pass
+    reached `0x0017FE90`; reviewed implementations of
+    `recomp_frame_ticks_with_remainder` and `recomp_freecam_game_ticks`
+    then let Phase 6W cross that fence and reach
+    `DIRECT_FRONTIER 0x0023A3CE -> 0x0020F9C0` with `fault=0`,
+    direct=1812 and ICALL=9075.
+93. **Done — Phase 6X retail graphics-pool frontier:** upstream native tests
+    identify `sub_0020F9C0` as the retail graphics-pool initializer. The
+    generated body depends on `xbox_GetExtendedGraphicsPool`; this port now
+    supplies the canonical retail-mode result `0` (no optional PC extended
+    graphics bank). Next test: regenerate/build Phase 6X, cross
+    `0x0020F9C0`, and capture the next renderer/platform boundary. Plan:
     `ports/mercenaries/xbox360/phase6_native_graphics/PHASE6_XENOS_PLAN.md`.
 
 
@@ -553,6 +612,59 @@ Phase-5 runtime baseline.
   `xbox360/phase6-native-graphics`. The first graphics-inventory task is
   complete; backend abstraction cleanup is in progress; the immediate hardware
   milestone is an independent native Xenos test surface.
+
+### 2026-10-21 — First visible Xenos hardware output
+
+- Phase 6A visibly presented the intended native Xenos color sequence on real
+  Xbox 360 hardware: dark green -> blue -> red -> grey/white.
+- Native Xbox 360 D3D device/backbuffer/present is therefore proven on the
+  physical display and remains alive alongside translated startup execution.
+- This is still a native presentation baseline, not a game-rendered frame.
+
+### 2026-10-22 to 2026-10-23 — translated startup reaches graphics-pool initialization
+
+- Phase 6Q saturated ordinary support-clean generated `.text` coverage and
+  advanced into XPP; 6R crossed the exact XPP frontier; 6S/6T crossed DSOUND
+  and its sibling-table walk.
+- Phase 6T exposed a 19,503,520-byte ordinary title-heap allocation. Phase 6U
+  widened only that synthetic title heap from 1 MiB to 32 MiB, and hardware
+  proved the same request succeeds at guest VA `0x008C2980`.
+- Phase 6V raised only the finite execution watchdog to 2,000,000 ticks and
+  reached a genuine translated frontier at `0x0017FE90`.
+- Phase 6W added reviewed upstream semantics for
+  `recomp_frame_ticks_with_remainder` plus retail/default
+  `recomp_freecam_game_ticks`, crossed `0x0017FE90`, and reached
+  `DIRECT_FRONTIER 0x0023A3CE -> 0x0020F9C0` at ticks=670776,
+  trace=179920, direct=1812, ICALL=9075, `fault=0`, PASS/XAPI 0.
+- Upstream Mercenaries-Recompiled's graphics-memory tests explicitly use
+  `sub_0020F9C0` as the retail graphics-pool initializer. Phase 6X now
+  supplies the canonical disabled-state `xbox_GetExtendedGraphicsPool() == 0`
+  for the retail 64 MiB guest layout and is preparing the next hardware run.
+- No genuine guest NV2A MMIO/VRAM first touch and no DATAxbox asset open have
+  yet been observed. Purple remains reserved for the first real guest GPU
+  boundary, not synthetic/native test output.
+
+### 2026-10-24 — first genuine NV2A boundary / purple milestone
+
+- Phase 6AU entered the exact retail D3D frontier `0x00292586`; 6AV/6AW
+  proved the subsequent 2M/8M watchdog stop was a deterministic translated D3D
+  spin rather than a missing code frontier.
+- Static correlation traced the spin to `sub_00292271`. Hardware showed its
+  child pointer path using `ecx=0x0029AFA8` with a null first dword.
+- Phase 6BB/6BC reconstructed the retail relationship:
+  `0x00299380 + 0x1C28 = 0x0029AFA8`, and constructor helper
+  `sub_00291F31` writes `0xFD000000` into that embedded child object's
+  first dword before touching NV2A MMIO.
+- **Phase 6BD hardware PASS:** restored only that proven field. Hardware
+  immediately attempted READ8 `0xFD003214`; the MMIO fence fired and the
+  reserved diagnostic display turned **purple**. This is the first genuine
+  guest NV2A MMIO touch on the Xbox 360 port.
+- **Phase 6BE hardware PASS:** the exact PFIFO idle loop was bridged using the
+  maintained NV2A backend's semantics. The wait exited and the next boundary
+  advanced to READ32 `0xFD400700` at `sub_0029528C`.
+- **Phase 6BF hardware PASS:** `FD400700` was bridged twice with value zero; translated execution continued through `0x002952C8 -> 0x00292618`, performed a second 1.2 MiB graphics allocation, and reached WRITE32 `FD100254`.\n- **Phase 6BG:** prepared to shadow only documented PFB tile base/limit/pitch fields in the exact `sub_00292586` tile-setup path; no global MMIO emulation or fence relaxation is allowed.
+- No game-rendered frame is claimed yet. The next major milestone is first
+  Mercenaries-generated pixels.
 
 ### Evidence policy
 
@@ -802,29 +914,89 @@ hardware evidence invalidates a proven invariant.
 ### Phase 6 — Native Xbox 360 graphics (Xenos)
 
 **Purpose:** replace NV2A/PGRAPH-to-D3D11 hosting with a correct native
-Xbox 360/Xenos graphics backend.
+Xbox 360/Xenos graphics backend while continuing the real translated retail
+startup path on hardware.
 
 - [x] Inventory actual Mercenaries NV2A pushbuffers, texture formats,
       swizzle, render states, vertex programs, combiners and surface aliases.
-      Phase-5 exit reconnaissance plus the maintained NV2A/PGRAPH/D3D8
-      semantic implementation provide the evidence-backed starting inventory.
-- [ ] Introduce backend-neutral presentation/texture/draw interfaces.
-      **IN PROGRESS:** the semantic/resource layers exist, but D3D11/DXGI
-      backend assumptions still need to be isolated behind the Xenos seam.
-- [ ] Initialize an Xbox 360 graphics device and render an independent test
-      surface (not yet the game). **Immediate target.**
-- [ ] Implement compatible 2D, textured draw and flip operations.
-- [ ] Translate needed shaders and vertex formats; validate depth/stencil,
-      blending, alpha testing, render targets and synchronization.
-- [ ] Capture the first guest-rendered frame; then the main menu;
-      then a reproducible 3D scene, comparing to the working PC reference.
+- [x] Initialize an Xbox 360 graphics device and present an independent native
+      Xenos test surface on real hardware. Phase 6A visibly produced the
+      dark-green -> blue -> red -> grey/white sequence.
+- [x] Keep the native Xenos device alive while hardware-proven translated
+      startup advances through XPP, DSOUND, CRT/timing and title-memory setup.
+- [x] Expand the synthetic ordinary title heap only as required by observed
+      hardware behavior: the 19,503,520-byte request now succeeds inside the
+      32 MiB title-heap window.
+- [x] Reach the retail graphics-pool initialization path:
+      Phase 6W stopped at exact translated root `0x0020F9C0`, which upstream
+      native graphics-memory tests identify as `sub_0020F9C0`.
+- [ ] Cross `0x0020F9C0` on hardware with Phase 6X. The only known support
+      dependency, `xbox_GetExtendedGraphicsPool`, now uses the canonical
+      retail disabled-state result `0`; no optional PC-only second graphics
+      bank is exposed on Xbox 360.
+- [ ] Capture the first genuine guest NV2A MMIO/VRAM touch and translate that
+      exact operation to the native Xenos backend. Do not treat synthetic
+      native color output as a guest-rendered frame.
+- [ ] Implement the compatible 2D/textured draw, flip, shader/vertex-format,
+      depth/stencil, blend, render-target and synchronization operations
+      actually observed on the retail path.
+- [ ] Capture the first game-rendered frame, then the main menu, then a
+      reproducible 3D scene and compare behavior to the working PC reference.
 - [ ] Measure frame time, GPU memory and renderer errors on hardware.
 
-**Gate 6:** repeatable native Xenos first frame and functional
+**Gate 6:** repeatable native Xenos first **game-rendered** frame and functional
 title/menu/scene graphics.
+
+94. **Done — Phase 6Y ordinal-166 graphics allocation frame:** Phase 6X
+    executed `sub_0020F9C0` and reached kernel ordinal 166
+    (`MmAllocateContiguousMemoryEx`) with a hardware-observed 28-byte
+    saved-ESP frame at the retail `0x01680000` graphics-pool request. 6Y
+    proves that +28 shape from the local generated `sub_0022AEE9` wrapper
+    before enabling a narrowly scoped repair; canonical +24 calls remain
+    unchanged.
+
+95. **Done — Phase 6Z graphics-pool dual frontier:** Phase 6Y-B proved
+    the +28 saved-ESI frame repair, then the exact 22.5 MiB retail contiguous
+    allocation returned NULL/error 8 because the focused allocator treated the
+    entire 32 MiB synthetic title-heap capacity as occupied. 6Z restores the
+    production-style two-frontier policy for this hardware-proven request:
+    ordinary heap stays below its live high-water while the graphics claim
+    grows downward from `0x03F00000` to `0x02880000`, trimming only a
+    proven-free 256 KiB heap tail. Hardware confirmed the full 22.5 MiB pool
+    at `0x02880000` and showed that `0x0020FAE0` is reached after success,
+    correcting the earlier OOM-only inference.
+
+96. **Active — Phase 6AA post-graphics-pool frontier:** Phase 6Z
+    successfully allocated the retail 22.5 MiB graphics pool and then reached
+    `DIRECT_FRONTIER 0x0023A3CE -> 0x0020FAE0` with fault=0. 6AA validates
+    that target as an exact generated function and packs a bounded
+    depth-4/cap-256 support-clean closure while preserving the proven graphics
+    pool and ordinal-166 stack/memory semantics unchanged.
+
+Phase 6AA-B now includes the upstream renderer-recovery helper contract:
+diagnostic-only stages 1/2, terminal null-device prevention via an explicit
+`RENDERER_FATAL` harness boundary, plus the canonical disabled-state
+`recomp_renderer_test_oom` behavior used outside PC regression injection.
+
+97. **Done — Phase 6AA post-graphics-pool frontier:** hardware crossed
+    exact renderer root `0x0020FAE0` with the proven graphics pool intact.
+    The next stop was a READ32 of raw kernel data thunk `0x80000164`.
+
+98. **Active — Phase 6AB HalBootSMCVideoMode DATA relocation:** ordinal 356
+    is a kernel DATA export, not a call. Relocate it to the canonical guest
+    kernel-data VA `0x0087E098` with initial value zero, preserving the 6AA
+    renderer closure and graphics-memory model unchanged.
 
 Detailed active plan:
 `ports/mercenaries/xbox360/phase6_native_graphics/PHASE6_XENOS_PLAN.md`.
+
+Phase 6 now also runs a **parallel acceleration track**: the working PC port is
+used as a guest-semantic oracle, local developer-only GPU captures can be
+validated/replayed independently of startup, and observed NV2A shader states are
+planned as an offline-compiled typed/hash-keyed Xenos shader table. This allows
+real-console startup/frontier work and renderer bring-up to progress in
+parallel. Retail-derived capture bytes remain local and are not distributable
+project assets.
 
 ### Phase 7 — Audio, movies, input, asset streaming and timing
 
@@ -888,10 +1060,10 @@ Windows-hosted dependencies will work unmodified on Xenon.
 
 - [Working upstream](https://github.com/KraftMacAndChee/Mercenaries-Recompiled)
   and upstream [architecture](ARCHITECTURE.md) / [code map](CODE_MAP.md).
-- [Active Xbox 360 foundation PR](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/pull/1) —
-  currently contains the experimental target; review before merging.
-- [Xbox 360-specific working notes on the branch](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/blob/xbox360/bootstrap-guest-memory/ports/mercenaries/xbox360/README.md).
-- [Hardware bootstrap on the branch](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/tree/xbox360/bootstrap-guest-memory/ports/mercenaries/xbox360/bootstrap_xex) and its [VS17/XDK build and safety checklist](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/blob/xbox360/bootstrap-guest-memory/ports/mercenaries/xbox360/bootstrap_xex/BUILD_FIRST_XEX.md).
+- [Xbox 360 foundation PR](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/pull/1) —
+  the original experimental target, now merged into `master`.
+- [Xbox 360-specific working notes](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/blob/master/ports/mercenaries/xbox360/README.md).
+- [Hardware bootstrap](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/tree/master/ports/mercenaries/xbox360/bootstrap_xex) and its [VS17/XDK build and safety checklist](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/blob/master/ports/mercenaries/xbox360/bootstrap_xex/BUILD_FIRST_XEX.md).
 - Upstream Windows build is **not** our Xbox 360 build:
   [`ports/mercenaries/scripts/Build-From-Iso.ps1`](ports/mercenaries/scripts/Build-From-Iso.ps1)
   compiles a Windows x64 game, not an XEX.
@@ -943,7 +1115,7 @@ unexecuted test PASS.**
 - Ran the portable byte-order and unaligned-access test successfully under
   GCC 14.2, Clang 17, and Clang UBSan; confirmed exact Git blob identities.
 - Corrected a test diagnostic newline and added
-  [VS17/XDK XEX build instructions](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/blob/xbox360/bootstrap-guest-memory/ports/mercenaries/xbox360/bootstrap_xex/BUILD_FIRST_XEX.md).
+  [VS17/XDK XEX build instructions](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/blob/master/ports/mercenaries/xbox360/bootstrap_xex/BUILD_FIRST_XEX.md).
 - Replaced the nearly empty fork README with the **phase gates, checklists,
   blockers, test evidence and durable progression log**.
 - **Phase 1 gate: COMPLETE. Next:** begin Phase 2 guest-memory integration and bounded retail-XBE section loading.
@@ -3301,3 +3473,14 @@ emulation and modding communities. See [upstream LICENSE](LICENSE),
 [dependency notices](docs/dependencies.md) and component source headers.
 *Mercenaries: Playground of Destruction* and its assets remain the property of
 their respective owners. This is an unofficial fan project.
+
+- **6AH-A — PREP INVALID:** emission stopped before VS2017; no XEX/hardware conclusion.
+- **6AH-B — PREP SUPPORT BLOCKER:** exact root `0x0028E700` was valid, but support-clean emission found one unresolved helper: `recomp_d3d_sync_checkpoint`. Upstream confirms it is diagnostic-only and normally returns immediately when D3D-sync tracing is disabled; no XEX was built.
+- **6AH-C — PREP PARSER INVALID:** PowerShell was corrupted by a truncated failure-reporting block and duplicated tail; no emission/build/XEX occurred.
+- **6AH-D — HARDWARE PASS:** native CreateDevice, prior `0x00290895`, new `0x0028E700`, and six D3D-sync checkpoints all passed. The next boundary is an orange guest fault: READ32 `0x80000004` with EAX=`0x80000000`; the first KSEG page remains deliberately fenced.
+- **6AI-A — FORENSIC PASS:** proved `loc_0028E7AE` itself is only the return path, so the fault is in its predecessor window.
+- **6AI-B — PREP REGEX INVALID:** predecessor-window scan hit an over-escaped Python raw regex; no build/XEX occurred.
+- **6AI-C — FORENSIC PASS:** the pre-E7AE window contains no literal EAX+4 access; `loc_0028E7AE` is only POP/RET, while the root's first relevant internal-device read is `GUEST_READ32(esi + 0x1C20)`.
+- **6AI-D — HARDWARE PASS:** internal current-device publication is proven: root `this=0x00299380`, internal global `0x00299378=0x00299380`, and `this+0x1C20=0x0029AFA0`. Orange READ32 `0x80000004` still occurs, so the publication fix is correct but not the fault source.
+- **6AJ-A — HARDWARE DIAGNOSTIC PASS:** the orange READ32 `0x80000004` persists, but the source latch reaches step 10 (`loc_0028E7AE` return path) while the boundary still reports caller `0x0023A3CE`. This proves the D3D root reaches its return path before the later fault; it does not implicate the POP/RET itself.
+- **6AK-A — ACTIVE FORENSIC:** inspect cached translated caller `sub_0023A3CE` around every `sub_0028E700` call/mention and flag post-return memory operations, especially EAX+4 / EAX=`0x80000000` patterns. PC-only; no XEX build.
