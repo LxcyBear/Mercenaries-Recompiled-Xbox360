@@ -4,13 +4,39 @@
 >
 > **Platform:** modified Xbox 360 · Xenon PowerPC · Xbox 360 XDK / VS17 · native `default.xex`
 >
-> **Last roadmap review:** November 4, 2026 · **Current focus:** Phase 6 native Xenos first game-rendered frame and Phase 7 streaming/audio/input groundwork. Real Xbox 360 hardware has verified the retail XBE, guest D3D device creation, translated D3D/XGRPH and XACT/DSOUND/APU initialization, game file reads, and two experimental guest APC completions under local V6b testing. The latest V6b run stopped safely at `DIRECT_FRONTIER caller=0x0023A3CE target=0x0020EB00`, with `fault=0`. No guest game framebuffer or present has been demonstrated; blue/orange surfaces remain diagnostic. Phase 6 is NOT complete and gameplay is NOT yet playable.
+> **Last roadmap review:** December 20, 2026 · **Current focus:** Phase 6 — first game-rendered Xenos frame (guest `D3DDevice_Swap`/Present). Real Xbox 360 hardware has verified the retail XBE, guest D3D device creation, translated D3D/XGRPH and XACT/DSOUND/APU initialization, and **seven** consecutive real `locked.dsk` streaming reads with guest APC completion (V7I, tick 62,777,809, `fault=0`). No Mercenaries-generated pixels yet (`display_calls=0`).
 >
 > **Active development:** `master`. All phase work through Phase 6 (native Xenos graphics) was merged into `master` on December 20, 2026, and the old per-phase branches were retired.
 
-## November 4, 2026 — Phase 6/7 integration checkpoint (hardware evidence)
+## December 20, 2026 — all work merged to `master` + V6c–V7Z checkpoint
 
-This is the current progress snapshot. Earlier R12/R13 and 6DQ log entries below remain historical evidence, **not the current frontier**. Source-only checks, successful XDK builds, and hardware proof are different evidence levels. The most recent V6b experiment was locally staged and tested on a modified Xbox 360; this README update does **not** merge V6b-generated runtime code into `master`.
+This is the current progress snapshot; the November 4 checkpoint below is now the previous one.
+
+- **Repository:** every phase branch (Phase 2 through Phase 6) was merged into `master` and the per-phase branches were retired. `master` is now the single development branch and contains all source, tooling and docs.
+- **`0x0020EB00` frontier closed (V6c):** the Nov 4 blocker was identified as an exact original retail function entry whose translated body already existed in the generated C, so it was integrated instead of stubbed.
+- **Retail function recovery batches (V6e–V7E):** original camera (`001F8F10`, RedCamera), vector transform (`0022F51C`), world (`002033E0`) and audio/XACT (`001FE7D0`) closures were restored from SHA-pinned retail sources, with PC-only hooks removed (`001ED160`, `0017A120`). Missing x87 math functions `0022FA9E` and `0022F9BC` were recovered from the retail XBE and translated, then a five-function batch at `0022F5A7` (197 original instructions) and the retail TLS getter/setter pair.
+- **Streaming (Phase 7 groundwork):** the 256 KiB `locked.dsk` APC stream reads went from two (V6b) to **seven** consecutive successful reads with real IO_STATUS_BLOCK/APC delivery (V6m–V6o, V7I).
+- **Latest hardware boundary (V7I):** tick 62,777,809, `fault=0`, stopping at the `NtReadFile` Event/APC form (kind 17, target `800000DB`). Guest `display_calls=0`.
+- **In progress (source-only):** V7Y/V7Z characterize the exact rejected `NtReadFile` APC tuple, and the K1R11 audits map every retail `NtReadFile` import reference to the translated 64-TU source, so the read path can be fixed as one batch.
+- **Policy:** [batch-first, hardware-last](ports/mercenaries/xbox360/integration_map/k1/BATCH_FIRST_HARDWARE_LAST_POLICY.md) — offline source/ABI proof first, one XDK build per coherent batch, hardware only to answer a high-value question.
+- **Next objective:** support the `NtReadFile` Event/APC form with exact retail semantics, then drive the path to the first guest `D3DDevice_Swap`/Present and nonzero framebuffer.
+
+| Check | Evidence status |
+| --- | --- |
+| Retail XBE identity and translated startup | **HARDWARE PASS** |
+| Native Xenos device; game D3D CreateDevice guest handoff | **HARDWARE PASS** |
+| D3D/XGRPH state initialization, XACT/DSOUND/APU setup | **HARDWARE-OBSERVED partial integration** |
+| Direct translated target `0x0020EB00` and following retail closures | **PASSED** (V6c onward) |
+| Seven consecutive `locked.dsk` streaming reads with APC completion | **HARDWARE PASS** (V7I) |
+| `NtReadFile` Event/APC form (`800000DB`) | **BLOCKED — current target** |
+| First real game frame / guest Swap / nonzero framebuffer | **NOT PROVEN** |
+| Functional title/menu and reproducible 3D scene | **NOT PROVEN — Phase 6 exit gate** |
+| Startup media/audio, controls, stable streaming/timing | **NOT PROVEN — Phase 7 exit gate** |
+| Playable scenarios, saves, missions | **NOT PROVEN — Phase 8** |
+
+## November 4, 2026 — Phase 6/7 integration checkpoint (previous)
+
+This was the progress snapshot as of November 4. Earlier R12/R13 and 6DQ log entries below remain historical evidence, **not the current frontier**. Source-only checks, successful XDK builds, and hardware proof are different evidence levels. The most recent V6b experiment was locally staged and tested on a modified Xbox 360; this README update does **not** merge V6b-generated runtime code into `master`.
 
 - **Phase 6 remains IN PROGRESS.** Native Xenos `Direct3D_CreateDevice` succeeds, the retail D3D guest device is published at `0x00299380`, NV2A state initialization and translated D3D/XGRPH paths execute, and XACT/DSOUND/APU setup has progressed. The milestone is still **first repeatable game-origin frame, functional title/menu graphics, and reproducible 3D scene**. Observed `display_calls=0`, `framebuffer=00000000`: diagnostic colors are **not** game pixels.
 - **Streaming/APC breakthrough (Phase 7 groundwork, not Gate 7):** V5c proved a real 151,552-byte read with a pending APC-form completion. V6 executed guest function `sub_00221F00` at an alertable wait and returned with a balanced `ret 12` guest stack. V6b delivered **two** bounded completions for real 151,552-byte and 147,456-byte reads, with no recurrence of the prior zero-duration alertable-wait loop. This is an **experimental observed continuation**, not complete/general Xbox APC semantics.

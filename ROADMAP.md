@@ -1,9 +1,9 @@
 # Mercenaries Recompiled — Xbox 360 Roadmap
 
-> **Updated:** October 26, 2026  
+> **Updated:** December 20, 2026  
 > **Default branch:** `master`  
 > **Active development branch:** `master` (phase branches merged December 20, 2026)  
-> **Current focus:** Phase 6 — native Xbox 360 graphics / NV2A-to-Xenos bring-up
+> **Current focus:** Phase 6 — first game-rendered frame (guest Swap/Present); `NtReadFile` Event/APC streaming path
 
 ## Project goal
 
@@ -21,9 +21,20 @@ No retail game data is distributed by this repository. Users must provide their 
 | 3 — PPC recompilation + guest ABI | **Complete** | Translated-code scale/ABI gates passed on hardware |
 | 4 — Native platform/kernel layer | **Complete** | Retail startup executes through migrated Xenon service layer |
 | 5 — Subsystem bring-up | **Complete** | Repeatability and Phase-6 handoff gates passed |
-| 6 — Native Xenos graphics | **In progress — late bring-up** | 6DQ ROCKET is hardware-proven through eight VP writes and exact `FEC0012C` READ32; R13 exact matching WRITE32 no-op bridge is prepared. Internal bring-up estimate: ~75–80% (non-formal). |
-| 7 — Audio/movies/input/streaming integration | Not started | Begins after stable graphics path |
+| 6 — Native Xenos graphics | **In progress — late bring-up** | Past the 6DQ/R13 MMIO frontier and the Nov 4 `0x0020EB00` blocker; retail camera/world/audio/x87/TLS functions recovered (V6c–V7E). Hardware reaches tick 62,777,809 with `fault=0`; no game pixels yet (`display_calls=0`). |
+| 7 — Audio/movies/input/streaming integration | Groundwork started (not formal) | Seven consecutive real `locked.dsk` streaming reads with APC completion pass on hardware; XACT/DSOUND/APU init active; controller-input source staged |
 | 8 — Gameplay/compatibility hardening | Not started | Playability, save/load, missions, stability |
+
+## Latest progress — December 20, 2026
+
+- All phase branches were merged into `master`; `master` is the only development branch.
+- **V6c:** the Nov 4 `DIRECT_FRONTIER 0x0020EB00` was an exact original function entry with an existing translated body; integrated rather than stubbed.
+- **V6e–V6l:** original retail camera, vector-transform, world and XACT audio closures restored from SHA-pinned sources; PC-only hooks removed.
+- **V6m–V6o, V7I:** `locked.dsk` 256 KiB APC streaming reads went from two to **seven** consecutive hardware-passing reads with real IO_STATUS_BLOCK/APC delivery.
+- **V6s–V7E:** missing x87 functions `0022FA9E` and `0022F9BC` recovered from the retail XBE; five-function `0022F5A7` batch (197 instructions) built for 64 TrueTUs.
+- **V7P–V7X:** retail TLS getter/setter pair recovered with full FS/flags semantics and A/B-verified against the proven boot.
+- **Current hardware boundary:** tick 62,777,809, `fault=0`, `NtReadFile` Event/APC form (kind 17, target `800000DB`); `display_calls=0`.
+- **Now (source-only):** V7Y/V7Z rejected-APC-tuple characterization and K1R11 retail `NtReadFile` xref mapping, feeding one batch fix under the [batch-first, hardware-last policy](ports/mercenaries/xbox360/integration_map/k1/BATCH_FIRST_HARDWARE_LAST_POLICY.md).
 
 ## Phase 6 — current hardware truth
 
@@ -73,7 +84,7 @@ The graphics path has moved from speculative initialization debugging into the r
 - **Phase 6DQ R12 — hardware PASS / new exact frontier:** exact `READ32 FEC0012C` returned `00000000` through the narrow IOAPIC bridge. One translated tick later, retail issued `WRITE32 FEC0012C`, which remained hard-fenced and became the new boundary at tick `26,712,265`.
 - **Phase 6DQ R13 — PREPARED:** model only the observed matching `WRITE32 FEC0012C` as an IOAPIC no-op and journal it. Every unrelated FEC/MMIO access remains hard-fenced.
 
-### Current next step — Phase 6DQ R13
+### Earlier step — Phase 6DQ R13 (October 26, since crossed)
 
 Phase 6 is now clearly **more complete than incomplete**. The internal planning estimate is roughly **75–80% through bring-up**, but this is intentionally not a formal completion score: the phase still exits only when a repeatable game-generated frame, functional title/menu graphics, a reproducible 3D scene and maintained GPU synchronization are proven on hardware.
 
@@ -92,14 +103,15 @@ R13's goal is to cross the complete `FEC0012C` transaction and expose the next g
 
 ## Next major graphics milestones
 
-1. Run Phase 6DQ R13, cross the exact `FEC0012C` READ32/WRITE32 pair, and capture the next unsupported hardware boundary.
-2. Capture and classify the next NV2A register or command-stream access.
-3. Route proven PFIFO/PFB/PGRAPH behavior into the maintained NV2A/Xenos translation layer.
-4. Reach pushbuffer/resource/surface setup.
-5. Produce the first **Mercenaries-generated pixels**.
-6. Produce a recognizable title/loading/menu frame.
-7. Correct textures, shaders, depth, blending, synchronization and presentation.
-8. Reach a repeatable rendered 3D scene.
+1. ~~Cross the exact `FEC0012C` READ32/WRITE32 pair~~ and the `0x0020EB00` direct frontier — **done**.
+2. Support the `NtReadFile` Event/APC form (`800000DB`) with exact retail semantics as one batch fix.
+3. Capture and classify the next NV2A register or command-stream access.
+4. Route proven PFIFO/PFB/PGRAPH behavior into the maintained NV2A/Xenos translation layer.
+5. Reach pushbuffer/resource/surface setup.
+6. Produce the first **Mercenaries-generated pixels**.
+7. Produce a recognizable title/loading/menu frame.
+8. Correct textures, shaders, depth, blending, synchronization and presentation.
+9. Reach a repeatable rendered 3D scene.
 
 The first pixels may be incomplete or visually corrupted; they still count as a major milestone if they are generated by the retail game path rather than the native diagnostic surface.
 
