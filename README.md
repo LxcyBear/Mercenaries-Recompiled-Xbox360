@@ -1,16 +1,62 @@
 # Mercenaries Recompiled — Xbox 360 Edition
 
-> **Experimental native Xbox 360 port · Not playable yet**
+> **Experimental native Xbox 360 port · Early gameplay running in Xenia · Not yet verified on a console**
 >
 > **Platform:** modified Xbox 360 · Xenon PowerPC · Xbox 360 XDK / VS17 · native `default.xex`
 >
-> **Last roadmap review:** December 20, 2026 · **Current focus:** Phase 6 — first game-rendered Xenos frame (guest `D3DDevice_Swap`/Present). Real Xbox 360 hardware has verified the retail XBE, guest D3D device creation, translated D3D/XGRPH and XACT/DSOUND/APU initialization, and **seven** consecutive real `locked.dsk` streaming reads with guest APC completion (V7I, tick 62,777,809, `fault=0`). No Mercenaries-generated pixels yet (`display_calls=0`).
+> **Last roadmap review:** December 26, 2026 · **Current focus:** smooth driving outdoors, then the remaining picture and sound gaps. In Xenia the game now boots to the start menu, plays the opening plane mission, and reaches the open world with the player driving. This build has **not** been run on real Xbox 360 hardware; the last hardware checkpoint is still V7I (December 20).
 >
-> **Active development:** `master`. All phase work through Phase 6 (native Xenos graphics) was merged into `master` on December 20, 2026, and the old per-phase branches were retired.
+> **Active development:** branch [`rs16-rs21-playable`](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/tree/rs16-rs21-playable). It is not merged into `master` yet.
 
-## December 20, 2026 — all work merged to `master` + V6c–V7Z checkpoint
+## December 26, 2026 — start menu, first mission and driving in Xenia (RS16–RS21)
 
-This is the current progress snapshot; the November 4 checkpoint below is now the previous one.
+This is the current progress snapshot; the December 20 checkpoint below is now the previous one. Everything in this section was tested in the **Xenia emulator only**.
+
+**What works**
+
+- The game boots to the start menu, and New Game loads the opening mission.
+- The plane section plays through: standing up, all pickups, the cargo door and getting into the Humvee.
+- Off the plane, the Humvee can be driven, with the HUD, health, minimap, tutorial boxes and objectives showing.
+- Game graphics, controller input and game sound all run.
+
+**Frame rate in Xenia** (one PC; a console may differ a lot)
+
+| Scene | Frames per second |
+| --- | --- |
+| Inside the plane | 55–60 |
+| Red alarm / cargo door | 38–40 |
+| Outdoors | about 30, with a dip to 25 when pulling away |
+
+**What changed**
+
+- **RS16–RS17:** asynchronous file reads complete properly, and missing game functions were recovered.
+- **RS18:** faster memory access, a real clock, and a model of the Xbox graphics chip's registers and command buffer.
+- **RS19:** the game's graphics commands are drawn on Xenos, with its shaders converted to Xbox 360 shaders.
+- **RS20:** controller input, sound chip voices, kernel services, and the fixes needed to finish the plane mission.
+- **RS21:** speed work. Drawing runs on its own thread, vertices stay in their packed formats, and guest registers are kept in local variables.
+
+**Known problems**
+
+- The intro movie is black; Start skips it.
+- The sky is black or smeared in places.
+- Reverb and 3D head-filter sound are not modelled.
+- Long drives and later missions are not tested.
+
+**Next:** measure a full drive to the Allied HQ, remove the remaining dips, fix the sky and the intro movie, then test on a console.
+
+| Check | Evidence status |
+| --- | --- |
+| `NtReadFile` Event/APC form (`800000DB`), the December 20 blocker | **PASSED in Xenia** (RS16) |
+| First real game frame | **PASSED in Xenia** |
+| Start menu and reproducible 3D scene | **PASSED in Xenia**, with the sky problems above |
+| Controls, streaming and in-game sound | **WORKING in Xenia**; intro movie picture and reverb missing |
+| First mission up to driving outdoors | **PASSED in Xenia** |
+| Saves and later missions | **NOT TESTED** |
+| Any of the above on a real Xbox 360 | **NOT PROVEN** |
+
+## December 20, 2026 — all work merged to `master` + V6c–V7Z checkpoint (previous)
+
+This was the progress snapshot as of December 20.
 
 - **Repository:** every phase branch (Phase 2 through Phase 6) was merged into `master` and the per-phase branches were retired. `master` is now the single development branch and contains all source, tooling and docs.
 - **`0x0020EB00` frontier closed (V6c):** the Nov 4 blocker was identified as an exact original retail function entry whose translated body already existed in the generated C, so it was integrated instead of stubbed.
@@ -102,7 +148,7 @@ emulator running inside an XEX. `default.xex` is the intended native output.
 Progress is based on **tested exit criteria**, not invented percentage values.
 Each phase has independently checkable checkpoints below. As an internal planning
 estimate only, Phase 6 bring-up is now considered **more complete than incomplete**
-and historically estimated at **75–80% through bring-up** on October 26; this is a stale planning estimate, **not a newly measured percentage**. The November 4 snapshot above is authoritative for the current hardware frontier and neither Gate 6 nor Gate 7 is complete.
+and historically estimated at **75–80% through bring-up** on October 26; this is a stale planning estimate, **not a newly measured percentage**. The December 26 snapshot above is authoritative for current progress, and December 20 for the last hardware result. Neither Gate 6 nor Gate 7 is complete, because this work has only run in Xenia.
 
 | Phase | State | Exit criterion |
 | --- | --- | --- |
@@ -112,9 +158,9 @@ and historically estimated at **75–80% through bring-up** on October 26; this 
 | **3 — PPC recompilation + x86 guest ABI** | **COMPLETE — Gate 3 / 3N-B PASS on modified Xbox 360 hardware** | 128-function audited translated-code scale pack, loaded-XEX anchors, x87 checks and six independent-reference retail-function runs PASS |
 | **4 — Native platform + kernel services** | **COMPLETE — Gate 4 / Phase 4C-AF PASS on modified Xbox 360 hardware** | Real retail-derived translated startup executes through the migrated Xenon service layer with deterministic hardware checkpoints |
 | **5 — Subsystem bring-up under native game execution** | **COMPLETE — repeatability 3/3 PASS + exit reconnaissance READY/PASS** | Stable translated/runtime path, classified endpoint, subsystem inventory, first-touch baseline, risk map and ordered Phase-6 handoff |
-| **6 — Native Xbox 360 graphics (Xenos)** | **IN PROGRESS — V6b hardware crossed two APC streaming completions; current stop DIRECT_FRONTIER `0x0020EB00`; zero guest presents** | Repeatable native Xenos first game-rendered frame, functional title/menu graphics and reproducible 3D scene |
-| 7 — Audio, movies, input and streaming integration | **Not formally started — integration groundwork underway** (XACT/DSOUND/APU setup, staged XPP input, V6b bounded async reads/APC) | Functional startup media/menu audio/input with stable timing and storage streaming |
-| 8 — Gameplay and compatibility hardening | Not started | Repeated playable scenarios, save/load, mission progression and documented compatibility |
+| **6 — Native Xbox 360 graphics (Xenos)** | **IN PROGRESS — menu, mission and outdoor scenes draw in Xenia; console check pending** | Repeatable native Xenos first game-rendered frame, functional title/menu graphics and reproducible 3D scene |
+| **7 — Audio, movies, input and streaming integration** | **IN PROGRESS — input, streaming and game sound work in Xenia; intro movie picture and reverb missing** | Functional startup media/menu audio/input with stable timing and storage streaming |
+| **8 — Gameplay and compatibility hardening** | **Started — first mission playable up to driving outdoors in Xenia** | Repeated playable scenarios, save/load, mission progression and documented compatibility |
 
 **Verified foundation:** the VS17/XDK bootstrap, 64 MiB guest RAM contract,
 exact retail-XBE identity, bounded 14-section load, and the full Phase 3
@@ -131,13 +177,13 @@ executed the real retail startup path on hardware through 23 translated
 entries, including live thread/TLS/kernel/VM continuations, and reached
 ordinal 202 `NtOpenFile` with `fault=0`, closing Gate 4.
 
-**Historical October 26 blocker report (superseded by the November 4 checkpoint above):** Phase 5 is complete and frozen. Phase 6 is no longer blocked on basic startup, D3D device creation, the original NV2A PFIFO/PGRAPH/PFB initialization chain, or the earlier ordinal-357 / DeviceQueue issue. The current hardware path has a live guest D3D device, working graphics-pool/tile/ZCOMP state, repeated D3D/XGRPH execution, active XACT/DSOUND/APU setup, and a broad translated closure capable of hundreds of thousands of indirect dispatches per run.
+**Historical October 26 blocker report (superseded by the newer checkpoints above):** Phase 5 is complete and frozen. Phase 6 is no longer blocked on basic startup, D3D device creation, the original NV2A PFIFO/PGRAPH/PFB initialization chain, or the earlier ordinal-357 / DeviceQueue issue. The current hardware path has a live guest D3D device, working graphics-pool/tile/ZCOMP state, repeated D3D/XGRPH execution, active XACT/DSOUND/APU setup, and a broad translated closure capable of hundreds of thousands of indirect dispatches per run.
 
-The immediate blocker is now a narrow hardware handshake inside the audio/APIC-side path. 6DQ crossed the former VP boundary at `FE8202A4` and seven more VP writes. R12 then handled exact `READ32 FEC0012C` as a modeled zero; the very next translated operation was `WRITE32 FEC0012C`, which remained fenced and stopped the run at tick 26,712,265. R13 models only that exact matching write as a no-op, preserving hard fences for every unrelated FEC/MMIO access.
+The immediate blocker at that time was a narrow hardware handshake inside the audio/APIC-side path. 6DQ crossed the former VP boundary at `FE8202A4` and seven more VP writes. R12 then handled exact `READ32 FEC0012C` as a modeled zero; the very next translated operation was `WRITE32 FEC0012C`, which remained fenced and stopped the run at tick 26,712,265. R13 models only that exact matching write as a no-op, preserving hard fences for every unrelated FEC/MMIO access.
 
-The major visible gap remains presentation: Xenos is alive and the guest D3D device is published, but the latest hardware cleanup still reports `display_calls=0`, `framebuffer=00000000`, and zero present/pixel-root entries. Audio is further into real initialization than display, but audible playback is not yet claimed.
+The major visible gap then was presentation: Xenos was alive and the guest D3D device is published, but the latest hardware cleanup still reports `display_calls=0`, `framebuffer=00000000`, and zero present/pixel-root entries. Audio is further into real initialization than display, but audible playback is not yet claimed.
 
-### Current Phase-6 hardware map
+### Phase-6 hardware map (historical)
 
 - **6W/6X:** reached and crossed retail graphics-pool root `0x0020F9C0`.
 - **6Y/6Z:** proved the generated +28 ordinal-166 wrapper shape and successful
