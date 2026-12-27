@@ -4,7 +4,7 @@
 >
 > **Platform:** modified Xbox 360 · Xenon PowerPC · Xbox 360 XDK / VS17 · native `default.xex`
 >
-> **Last roadmap review:** December 26, 2026 · **Current focus:** smooth driving outdoors, then the remaining picture and sound gaps. In Xenia the game now boots to the start menu, plays the opening plane mission, and reaches the open world with the player driving. This build has **not** been run on real Xbox 360 hardware; the last hardware checkpoint is still V7I (December 20).
+> **Last roadmap review:** December 26, 2026 · **Current focus:** the crash at the first enemy roadblock, the very dark picture, and smooth driving. In Xenia the game now boots to the start menu, plays the opening plane mission, and reaches the open world with the player driving. This build has **not** been run on real Xbox 360 hardware; the last hardware checkpoint is still V7I (December 20).
 >
 > **Active development:** branch [`rs16-rs21-playable`](https://github.com/LxcyBear/Mercenaries-Recompiled-Xbox360/tree/rs16-rs21-playable). It is not merged into `master` yet.
 
@@ -25,7 +25,8 @@ This is the current progress snapshot; the December 20 checkpoint below is now t
 | --- | --- |
 | Inside the plane | 55–60 |
 | Red alarm / cargo door | 38–40 |
-| Outdoors | about 30, with a dip to 25 when pulling away |
+| Driving near the start | 27–30 |
+| First enemy roadblock | falls to about 20, then crashes (see below) |
 
 **What changed**
 
@@ -33,24 +34,28 @@ This is the current progress snapshot; the December 20 checkpoint below is now t
 - **RS18:** faster memory access, a real clock, and a model of the Xbox graphics chip's registers and command buffer.
 - **RS19:** the game's graphics commands are drawn on Xenos, with its shaders converted to Xbox 360 shaders.
 - **RS20:** controller input, sound chip voices, kernel services, and the fixes needed to finish the plane mission.
-- **RS21:** speed work. Drawing runs on its own thread, vertices stay in their packed formats, and guest registers are kept in local variables.
+- **RS21:** speed work. Drawing runs on its own thread, vertices stay in their packed formats, and guest registers are kept in local variables. Ground tiles, tile lookup and sound register writes are faster, and ten hidden functions that are only reached through pointer tables were added.
 
 **Known problems**
 
+- **Crash at the first enemy roadblock.** Found in the first drive by a person. The main thread runs out of stack: a loop of jumps between functions became nested calls in the translated code. Not fixed yet.
+- **The picture is much too dark**, most of all in and around the plane. Foliage is barely visible.
+- The frame rate drops and the sound cuts out during the video after choosing a character.
 - The intro movie is black; Start skips it.
 - The sky is black or smeared in places.
 - Reverb and 3D head-filter sound are not modelled.
-- Long drives and later missions are not tested.
+- The rest of the drive to the Allied HQ and later missions are not tested.
 
-**Next:** measure a full drive to the Allied HQ, remove the remaining dips, fix the sky and the intro movie, then test on a console.
+**Next:** fix the roadblock crash, the brightness and the character video, finish the drive to the Allied HQ, then the sky and the intro movie, then test on a console.
 
 | Check | Evidence status |
 | --- | --- |
 | `NtReadFile` Event/APC form (`800000DB`), the December 20 blocker | **PASSED in Xenia** (RS16) |
 | First real game frame | **PASSED in Xenia** |
-| Start menu and reproducible 3D scene | **PASSED in Xenia**, with the sky problems above |
+| Start menu and reproducible 3D scene | **PASSED in Xenia**, but too dark and with the sky problems above |
 | Controls, streaming and in-game sound | **WORKING in Xenia**; intro movie picture and reverb missing |
 | First mission up to driving outdoors | **PASSED in Xenia** |
+| Drive to the Allied HQ | **FAILS in Xenia** at the first enemy roadblock |
 | Saves and later missions | **NOT TESTED** |
 | Any of the above on a real Xbox 360 | **NOT PROVEN** |
 
