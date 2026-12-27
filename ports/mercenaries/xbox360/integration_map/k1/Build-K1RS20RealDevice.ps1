@@ -11,6 +11,7 @@ if(-not $BuildBatch){return}
 $env:CL="/MP6"   # compile in parallel
 $out=Join-Path $target 'xdk'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
+$env:LINK='/MAP:"'+(Join-Path $out 'Merc-K1-RS20.map')+'"'      # function names for crash addresses
 $xex=Join-Path $out 'Merc-K1-RS20-RealDevice.xex'
 & (Join-Path $repo 'ports\mercenaries\xbox360\phase6_native_graphics\Invoke-VS17Xbox360Build.ps1') `
     -GeneratedMain (Join-Path $target 'main.cpp') `

@@ -158,6 +158,100 @@ NATIVE = {
     g_eax = v; g_ecx = v; g_edx = w;
     g_esp = e + 4u;
 }""",
+    # Find a loaded ground tile by its number.
+    "001EFFA0": """void sub_001EFFA0(void)
+{
+    const uint32_t t = g_ecx, key = GUEST_READ16(g_esp + 4u);
+    const uint16_t* p = (const uint16_t*)k1f_ptr(t + 8u, 128u);
+    const uint16_t raw = (uint16_t)((key << 8) | (key >> 8));
+    uint32_t i = 0u;
+    K1TICK(0x001EFFA0u, );
+    if (p) while (i < 64u && p[i] != raw) ++i;
+    else while (i < 64u && GUEST_READ16(t + 8u + i * 2u) != key) ++i;
+    g_eax = 0u;
+    if (i < 64u) { GUEST_WRITE8(t + 0x88u + i, 0u); g_eax = t + 0x108u + i * 0xB0u; }
+    g_esp += 8u;
+}""",
+    # The two triangles of every cell in a ground tile. Each corner is worked out once; the title does it up to six times.
+    "0021E480": """void sub_0021E480(void)
+{
+    const uint32_t e = g_esp, a = GUEST_READ32(e + 4u), b = GUEST_READ32(e + 8u), out = GUEST_READ32(e + 12u);
+    uint32_t tile, s, n, X, Y, half, map, row, i, k, px[129], hz[2][129][2];
+    g_ecx = GUEST_READ32(g_ecx + 0x14u);
+    g_esp = e - 0x28u;
+    PUSH32(g_esp, (a << 8) + b);
+    PUSH32(g_esp, 0u);
+    sub_001EFFA0();
+    K1TICK(0x0021E480u, );
+    tile = g_eax; n = GUEST_READ32(0x643304u);
+    if (tile && (int32_t)n > 0)
+    {
+        const double cell = GUEST_READF32(0x643284u), mid = GUEST_READF32(0x2FC854u), scale = GUEST_READF32(0x643388u);
+        const double up = GUEST_READF32(0x2FC858u), upscale = GUEST_READF32(0x64338Cu), x0 = GUEST_READF32(0x64327Cu), z0 = GUEST_READF32(0x643278u), hs = GUEST_READF32(0x643290u);
+        const uint32_t m = GUEST_READ32(0x6432C4u), ms = GUEST_READ32(0x6432D8u) & 31u, my = GUEST_READ32(0x6432E0u) & 31u;
+        const uint32_t in = GUEST_READ32(0x6432B4u), heights = GUEST_READ32(0x64326Cu), info = GUEST_READ32(0x643274u), cs = GUEST_READ32(0x6432C8u) & 31u;
+        if (n > 128u) phase4c_escape(6u, 0x0021E480u, g_esp);
+        s = GUEST_READ32(0x6432DCu) & 31u; X = a << s; Y = b << s; half = (uint32_t)((int32_t)n >> 1);
+        map = GUEST_READ32(tile + 0x94u);
+        for (i = 0u; i <= n; ++i)
+            px[i] = ((uint32_t)(int64_t)(((double)(int32_t)(X + i) * cell - x0 + mid) * scale) + 0x8000u) & 0xFFFFu;
+        for (row = 0u; row <= n; ++row)
+        {
+            const uint32_t y = Y + row, now = row & 1u;
+            const float zf = (float)((double)(int32_t)y * cell - z0);
+            const uint32_t z = ((uint32_t)(int64_t)((mid + zf) * scale) + 0x8000u) & 0xFFFFu;
+            uint32_t was = 0xFFFFFFFFu, line = 0u, shift = 0u, low = 0u;
+            for (i = 0u; i <= n; ++i)
+            {
+                const uint32_t x = X + i, c = ((uint32_t)((int32_t)(m & y) >> ms) << my) + (uint32_t)((int32_t)(m & x) >> ms);
+                uint32_t h;
+                if (c != was || !i)
+                {
+                    was = c; shift = GUEST_READ8(info + c * 4u) & 31u; low = (uint32_t)(int32_t)(int16_t)GUEST_READ16(info + c * 4u + 2u);
+                    line = (c << cs) + heights + ((in & y) << ms);
+                }
+                h = ((uint32_t)GUEST_READ8((in & x) + line) << shift) + low;
+                hz[now][i][0] = px[i] | (((uint32_t)(int64_t)((up + (double)(int32_t)h * hs) * upscale) + 0x8000u) << 16);
+                hz[now][i][1] = z;
+            }
+            if (row)
+            {
+                const uint32_t (*p0)[2] = hz[now ^ 1u], (*p1)[2] = hz[now];
+                const uint32_t line0 = map + (n + 1u) * (row - 1u), w1 = 0x0800u << 16;
+                uint32_t c0 = GUEST_READ8(GUEST_READ8(line0) + 0x85BC48u), c2 = GUEST_READ8(GUEST_READ8(line0 + n + 1u) + 0x85BC48u);
+                for (i = 0u; i < n; ++i)
+                {
+                    const uint32_t c1 = GUEST_READ8(GUEST_READ8(line0 + i + 1u) + 0x85BC48u), c3 = GUEST_READ8(GUEST_READ8(line0 + n + i + 2u) + 0x85BC48u);
+                    const uint32_t both = ((c2 << 2) | c1) << 2, u0 = ((i - half) << 11) & 0xFFFFu, u1 = ((i + 1u - half) << 11) & 0xFFFFu;
+                    for (k = 0u; k < 2u; ++k)
+                    {
+                        const uint32_t idx = both | (k ? c3 : c0), f = GUEST_READ16(idx * 4u + 0x85BB48u), at = GUEST_READ8(idx * 4u + 0x85BB4Au) * 8u + 0x3128F8u;
+                        const uint32_t count = GUEST_READ16(at + 2u), v = (GUEST_READ16(at) + count) * 48u + out;
+#define K1_CORNER(o, p, uv, fl) GUEST_WRITE32(v + (o), (p)[0]); GUEST_WRITE32(v + (o) + 4u, (p)[1] | (GUEST_READ16(v + (o) + 6u) << 16)); \\
+                        GUEST_WRITE32(v + (o) + 8u, (((fl) >> 4) & 1u) * 0xFFu | (((fl) & 1u) ? 0xFF000000u : 0u)); GUEST_WRITE32(v + (o) + 12u, (uv));
+                        if (!k)
+                        {
+                            K1_CORNER(0u, p0[i], u0, f)
+                            K1_CORNER(16u, p1[i], u0 | w1, f >> 2)
+                            K1_CORNER(32u, p0[i + 1u], u1, f >> 1)
+                        }
+                        else
+                        {
+                            K1_CORNER(0u, p0[i + 1u], u1, f >> 1)
+                            K1_CORNER(16u, p1[i], u0 | w1, f >> 2)
+                            K1_CORNER(32u, p1[i + 1u], u1 | w1, f)
+                        }
+#undef K1_CORNER
+                        GUEST_WRITE16(at + 2u, (uint16_t)(count + 1u));
+                        GUEST_WRITE32(0x85BEBCu, v + 48u);
+                    }
+                    c0 = c1; c2 = c3;
+                }
+            }
+        }
+    }
+    g_esp = e + 16u;
+}""",
     # Two writers of coloured, textured points (sprites and lines).
     "0020BDC0": """void sub_0020BDC0(void)
 {
@@ -592,6 +686,20 @@ static void sub_0022F5A7(void)                       /* out = a * b */
     s_phase6cpCurrentVa = 0x0022F5A7u;
     g_ecx = g_eax = o; g_esp += 16u;
 }
+static void sub_0022F49E(void)                       /* point through a matrix; w other than 1 goes the long way */
+{
+    const uint32_t o = GUEST_READ32(g_esp + 4u), p = GUEST_READ32(g_esp + 8u), m = GUEST_READ32(g_esp + 12u);
+    const float x = (float)GUEST_READF32(p), y = (float)GUEST_READF32(p + 4u), z = (float)GUEST_READF32(p + 8u);
+    const float w = (x * (float)GUEST_READF32(m + 12u) + (float)GUEST_READF32(m + 60u)) + y * (float)GUEST_READF32(m + 28u) + z * (float)GUEST_READF32(m + 44u);
+    float a, b, c;
+    if (w != 1.0f) { k1m_slow_0022F49E(); return; }
+    a = (x * (float)GUEST_READF32(m) + (float)GUEST_READF32(m + 48u)) + y * (float)GUEST_READF32(m + 16u) + z * (float)GUEST_READF32(m + 32u);
+    b = (x * (float)GUEST_READF32(m + 4u) + (float)GUEST_READF32(m + 52u)) + y * (float)GUEST_READF32(m + 20u) + z * (float)GUEST_READF32(m + 36u);
+    c = (x * (float)GUEST_READF32(m + 8u) + (float)GUEST_READF32(m + 56u)) + y * (float)GUEST_READF32(m + 24u) + z * (float)GUEST_READF32(m + 40u);
+    GUEST_WRITEF32(o, a); GUEST_WRITEF32(o + 4u, b); GUEST_WRITEF32(o + 8u, c);
+    s_phase6cpCurrentVa = 0x0022F49Eu;
+    g_eax = o; g_esp += 16u;
+}
 static void sub_0022F6A5(void)                       /* transpose */
 {
     const uint32_t o = GUEST_READ32(g_esp + 4u), a = GUEST_READ32(g_esp + 8u);
@@ -636,11 +744,11 @@ def main_tail(t, header_text, once):
     a = header_text.index("static __forceinline BYTE* k1f_ptr(")
     b = header_text.index("static __forceinline void k1f_direct(")
     tail = t[at:]
-    for va in ("0022F5A7", "0022F6A5", "0022F9BC"):
+    for va in ("0022F49E", "0022F5A7", "0022F6A5", "0022F9BC"):
         tail = once(tail, "static void sub_%s(void)\n{" % va, "static void k1m_slow_%s(void)\n{" % va)
     gen = {"main.cpp": tail}
     done, left = run(gen, need_ftol=False)
-    protos = "".join("static void k1m_slow_%s(void);\n" % v for v in ("0022F5A7", "0022F6A5", "0022F9BC"))
+    protos = "".join("static void k1m_slow_%s(void);\n" % v for v in ("0022F49E", "0022F5A7", "0022F6A5", "0022F9BC"))
     fast = re.sub(r"^extern BYTE g_k1dirty\[[^\n]*\n", "", header_text[a:b], flags=re.M).replace("k1f_fn k1f_find", "recomp_func_t k1f_find")
     fast = "typedef recomp_func_t k1f_fn;\n" + fast
     return t[:at] + fast + protos + MATH + "\n" + gen["main.cpp"], done, left

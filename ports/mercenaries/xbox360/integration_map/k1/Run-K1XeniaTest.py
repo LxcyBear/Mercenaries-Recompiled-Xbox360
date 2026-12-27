@@ -13,6 +13,8 @@ END = "PHASE 6DQ REAL TRANSLATED STARTUP BOUNDARY PROOF END"
 u, g = ctypes.windll.user32, ctypes.windll.gdi32
 for f in (u.GetWindowDC, g.CreateCompatibleDC, g.CreateCompatibleBitmap, g.SelectObject):
     f.restype = ctypes.c_void_p
+u.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+VIEW = (1280, 720)      # the game picture; saved pictures are always 1296x779 with it at (8, 51)
 
 
 def window(pid):
@@ -32,7 +34,13 @@ def shot(pid, path):
     h = window(pid)
     if not h:
         return False
+    u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))      # real pixels, or a scaled display cuts the picture
     r = wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+    c = wintypes.RECT(); u.GetClientRect(h, ctypes.byref(c))
+    if (c.right, c.bottom) != VIEW:
+        u.SetWindowPos(h, None, 0, 0, r.right - r.left - c.right + VIEW[0], r.bottom - r.top - c.bottom + VIEW[1], 0x16)
+        time.sleep(.5); u.GetWindowRect(h, ctypes.byref(r)); u.GetClientRect(h, ctypes.byref(c))
+    o = wintypes.POINT(0, 0); u.ClientToScreen(h, ctypes.byref(o)); left, top = o.x - r.left, o.y - r.top
     w, t = r.right - r.left, r.bottom - r.top
     dc = ctypes.c_void_p(u.GetWindowDC(h)); mem = ctypes.c_void_p(g.CreateCompatibleDC(dc))
     bmp = ctypes.c_void_p(g.CreateCompatibleBitmap(dc, w, t)); g.SelectObject(mem, bmp)
@@ -41,7 +49,9 @@ def shot(pid, path):
     buf = ctypes.create_string_buffer(w * t * 4)
     g.GetDIBits(mem, bmp, 0, t, buf, hdr, 0)
     g.DeleteObject(bmp); g.DeleteDC(mem); u.ReleaseDC(h, dc)
-    Image.frombuffer("RGB", (w, t), buf, "raw", "BGRX", 0, 1).save(path)
+    whole = Image.frombuffer("RGB", (w, t), buf, "raw", "BGRX", 0, 1)
+    out = Image.new("RGB", (1296, 779))
+    out.paste(whole.crop((left, top, left + c.right, top + c.bottom)), (8, 51)); out.save(path)
     return True
 
 
@@ -65,7 +75,7 @@ def main():
     shutil.copyfile(a.xex, target)
     proc = subprocess.Popen([str(xen / "xenia_canary.exe"), str(target)], cwd=xen,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    (a.out / "pid.txt").write_text(str(proc.pid))
+    (a.out / "pid.txt").write_text(str(proc.pid)); (a.out / "handover").unlink(missing_ok=True)
     shots = a.out / "shots"
     shutil.rmtree(shots, ignore_errors=True); shots.mkdir()
     last, due = None, 10.0
@@ -74,7 +84,7 @@ def main():
         while time.time() - t0 < a.timeout:
             time.sleep(1)
             text = log.read_text("utf-8", "replace") if log.exists() else ""
-            if time.time() - t0 >= due and proc.poll() is None:
+            if time.time() - t0 >= due and proc.poll() is None and not (a.out / "handover").exists():   # a person is playing
                 due += 10.0
                 now = shots / ("%04d.png" % (time.time() - t0))
                 if shot(proc.pid, now):           # keep a picture only when it changed

@@ -23,7 +23,11 @@ MARK = "K1-RS20-REAL-DEVICE-20261226"
 NEW = {0x0016D280: 0x0016D28B, 0x00196DF0: 0x00196E2E, 0x001DB0F0: 0x001DB1C0,
        0x001DC460: 0x001DC47E, 0x001DD580: 0x001DD599, 0x00201540: 0x0020154B,
        0x0022AC2F: 0x0022AC56, 0x00239E3B: 0x00239E93, 0x00239E93: 0x00239EDE,
-       0x00239EDE: 0x00239EF8, 0x0023F1E5: 0x0023F22B}
+       0x00239EDE: 0x00239EF8, 0x0023F1E5: 0x0023F22B,
+       # Reached only through tables of function pointers (two were merged into the stub in front of them).
+       0x001AFC40: 0x001AFC4F, 0x001AFCC0: 0x001AFD42, 0x001AFE40: 0x001AFE4F, 0x001C2520: 0x001C2548,
+       0x001CF250: 0x001CF278, 0x001D22A0: 0x001D22AE, 0x001D7C10: 0x001D7C1F, 0x001D8770: 0x001D877F,
+       0x001DF130: 0x001DF1B5, 0x0022F1B8: 0x0022F20E}
 # Cut at a switch table or interior split; full extents from the same walk.
 WHOLE = {0x000869E0: 0x00086B04, 0x001E0E10: 0x001E1F0A, 0x0001FBB0: 0x000208D0, 0x001B9EB0: 0x001BAC1A,
          0x0023E664: 0x0023E70C, 0x00256B50: 0x00256D3B, 0x00256F17: 0x00257116}
@@ -396,6 +400,15 @@ void sub_0028CAA0(void)
         need(len(hits) == 1 and len(pat.findall(text[hits[0]])) == 1, "Input function " + va)
         text[hits[0]] = pat.sub(lambda m: proto + "\n" + m[1] + "\n{\n    " + code + "\n}", text[hits[0]])
         changed[hits[0]] = 1
+
+    # Copying a voice's head filter into the chip: the sound model has no head filter, so nothing would read it.
+    label = "loc_002A3B39: ;\n"
+    hits = [n for n in text if n.endswith(".cpp") and label in text[n].replace("\r\n", "\n")]
+    need(len(hits) == 1, "Head filter copy")
+    s = text[hits[0]].replace("\r\n", "\n")
+    need(s.count("loc_002A3B6A: ;\n") == 1, "Head filter copy end")
+    text[hits[0]] = once(s, label, "    esi = 15u; eax += 30u; phase6ch_apu_write32(ebp + 8, 0xFE82043Cu);\n    goto loc_002A3B6A;\n\n" + label)
+    changed[hits[0]] = 1
 
     # The register model may have changed since RS19 was staged.
     for n, d in shards.items():

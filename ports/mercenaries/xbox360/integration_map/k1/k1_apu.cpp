@@ -66,7 +66,7 @@ static void setup(void)
     int i;
     if (s_ready == 2) return;
     if (InterlockedCompareExchange(&s_ready, 1, 0) != 0) { while (s_ready != 2) Sleep(0); return; }
-    InitializeCriticalSection(&s_lock);
+    InitializeCriticalSectionAndSpinCount(&s_lock, 4000);  /* held for one voice at most: spin, do not sleep */
     for (i = 0; i < 4095; ++i) s_att[i] = powf(10.0f, i / (64.0f * -20.0f));
     s_att[4095] = 0.0f;
     InterlockedExchange(&s_ready, 2);
@@ -196,6 +196,36 @@ static void method(uint32_t m, uint32_t x)
     wr(vat(cur, a), x);
 }
 
+/* Settings of the current voice that the mixer only reads: one aligned word each, so they need no lock.
+   Active flags, positions and envelope levels are written by both sides and still take it. */
+static __forceinline int setting(uint32_t m, uint32_t x)
+{
+    const uint32_t cur = R(FECV) & 0xFFu;
+    uint32_t a;
+    switch (m)
+    {
+    case 0x2F8: R(FECV) = x; return 1;
+    case 0x300: a = V_VBIN; break;
+    case 0x304: a = V_FMT; break;
+    case 0x308: a = V_ENV0; break;
+    case 0x30C: a = V_ENVA; break;
+    case 0x310: a = V_ENV1; break;
+    case 0x314: a = V_ENVF; break;
+    case 0x318: a = V_MISC; break;
+    case 0x31C: vset(cur, V_HRTF, 0xFFFFu, x); return 1;
+    case 0x360: a = V_VOLA; break;
+    case 0x364: a = V_VOLB; break;
+    case 0x368: a = V_VOLC; break;
+    case 0x36C: a = V_LFO; break;
+    case 0x374: a = V_FCA; break;
+    case 0x378: a = V_FCB; break;
+    case 0x160: case 0x180: case 0x18C: return 1;
+    default: return 0;
+    }
+    wr(vat(cur, a), x);
+    return 1;
+}
+
 static DWORD WINAPI audio_thread(LPVOID);
 
 int k1apu_owns(uint32_t address) { return address - 0xFE800000u < 0x30000u; }
@@ -217,6 +247,8 @@ void k1apu_write(uint32_t address, uint32_t value, uint32_t width)
     const uint32_t o = address - 0xFE800000u, w = o & ~3u, shift = (o & 3u) * 8u;
     if (o - 0x20400u < 0x200u && width == 4u && (R(FECTL) & 0xE0u) == 0xE0u) return;    /* head filter tables: not modelled, nothing keeps them */
     const uint32_t mask = (width == 1u ? 0xFFu : width == 2u ? 0xFFFFu : 0xFFFFFFFFu) << shift;
+    /* while the chip is trapped the last command must stay readable, which only the locked path handles */
+    if (o - 0x20000u < 0x400u && width == 4u && s_ready == 2 && setting(o - 0x20000u, value)) return;
     k1apu_lock();
     value = (value << shift) & mask;
     if (o >= 0x20000u) { if (width == 4u) method(o - 0x20000u, value); else ++s_bad; }
